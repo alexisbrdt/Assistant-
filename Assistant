@@ -1,0 +1,247 @@
+import SwiftUI
+
+private enum Palette {
+    static let cream = Color(red: 0.98, green: 0.96, blue: 0.90)
+    static let yellow = Color(red: 0.96, green: 0.78, blue: 0.27)
+    static let brown = Color(red: 0.31, green: 0.22, blue: 0.15)
+    static let emerald = Color(red: 0.08, green: 0.39, blue: 0.30)
+    static let card = Color.white
+}
+
+private enum Priority: String, CaseIterable, Identifiable {
+    case faible = "Faible"
+    case normale = "Normale"
+    case élevée = "Élevée"
+
+    var id: String { rawValue }
+}
+
+private struct WorkTask: Identifiable {
+    let id = UUID()
+    var title: String
+    var dueDate: Date
+    var priority: Priority
+    var isDone = false
+}
+
+struct ContentView: View {
+    @State private var tasks = [
+        WorkTask(
+            title: "Préparer le compte rendu",
+            dueDate: Calendar.current.date(byAdding: .day, value: 0, to: .now)!,
+            priority: .élevée
+        ),
+        WorkTask(
+            title: "Répondre au fournisseur",
+            dueDate: Calendar.current.date(byAdding: .day, value: 1, to: .now)!,
+            priority: .normale
+        )
+    ]
+
+    @State private var showingAddTask = false
+
+    private var remainingCount: Int {
+        tasks.filter { !$0.isDone }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    header
+                    daySummary
+                    taskSection
+                }
+                .padding()
+            }
+            .background(Palette.cream.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showingAddTask) {
+                AddTaskView { title, date, priority in
+                    tasks.append(
+                        WorkTask(
+                            title: title,
+                            dueDate: date,
+                            priority: priority
+                        )
+                    )
+                }
+            }
+        }
+        .tint(Palette.emerald)
+    }
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("ESPACE ÉMERAUDE")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.5)
+                    .foregroundStyle(Palette.emerald)
+
+                Text("Bonjour 👋")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Palette.brown)
+
+                Text(Date.now.formatted(
+                    .dateTime.weekday(.wide).day().month(.wide).locale(
+                        Locale(identifier: "fr_FR")
+                    )
+                ))
+                .font(.subheadline)
+                .foregroundStyle(Palette.brown.opacity(0.7))
+            }
+
+            Spacer()
+
+            Image(systemName: "sparkles")
+                .font(.title2.bold())
+                .foregroundStyle(Palette.brown)
+                .frame(width: 52, height: 52)
+                .background(Palette.yellow, in: Circle())
+        }
+        .padding(.top, 12)
+    }
+
+    private var daySummary: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "checklist")
+                .font(.title2)
+                .foregroundStyle(Palette.brown)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Votre journée de travail")
+                    .font(.headline)
+                    .foregroundStyle(Palette.brown)
+
+                Text("\(remainingCount) tâche(s) à terminer")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.brown.opacity(0.75))
+            }
+
+            Spacer()
+        }
+        .padding()
+        .background(Palette.yellow.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var taskSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Mes tâches")
+                    .font(.title2.bold())
+                    .foregroundStyle(Palette.brown)
+
+                Spacer()
+
+                Button {
+                    showingAddTask = true
+                } label: {
+                    Label("Ajouter", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(Palette.emerald)
+            }
+
+            if tasks.isEmpty {
+                Text("Aucune tâche pour le moment. Ajoutez votre première tâche.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.brown.opacity(0.7))
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+            } else {
+                ForEach($tasks) { $task in
+                    TaskRow(task: $task)
+                }
+            }
+        }
+    }
+}
+
+private struct TaskRow: View {
+    @Binding var task: WorkTask
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                task.isDone.toggle()
+            } label: {
+                Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(task.isDone ? Palette.emerald : Palette.brown.opacity(0.4))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(task.isDone ? "Marquer comme à faire" : "Marquer comme terminée")
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(task.title)
+                    .font(.headline)
+                    .foregroundStyle(Palette.brown)
+                    .strikethrough(task.isDone)
+
+                Text("Échéance : \(task.dueDate.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption)
+                    .foregroundStyle(Palette.brown.opacity(0.7))
+            }
+
+            Spacer()
+
+            Text(task.priority.rawValue)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Palette.brown)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Palette.yellow.opacity(0.55), in: Capsule())
+        }
+        .padding()
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private struct AddTaskView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var title = ""
+    @State private var dueDate = Date.now
+    @State private var priority: Priority = .normale
+
+    let onSave: (String, Date, Priority) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Ex. Préparer la réunion", text: $title)
+
+                DatePicker(
+                    "Échéance",
+                    selection: $dueDate,
+                    displayedComponents: .date
+                )
+
+                Picker("Priorité", selection: $priority) {
+                    ForEach(Priority.allCases) { item in
+                        Text(item.rawValue).tag(item)
+                    }
+                }
+            }
+            .navigationTitle("Nouvelle tâche")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Ajouter") {
+                        onSave(title.trimmingCharacters(in: .whitespacesAndNewlines),
+                               dueDate,
+                               priority)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
